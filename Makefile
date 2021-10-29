@@ -9,7 +9,7 @@ BIN_DIR         ?= $(shell pwd)
 
 test:
 	@echo ">> running tests"
-	@$(GO) test -short $(pkgs)
+	@$(GO) test -race $(pkgs)
 
 format:
 	@echo ">> formatting code"
