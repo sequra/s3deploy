@@ -45,6 +45,90 @@ func TestDeploy(t *testing.T) {
 	assert.Equal("max-age=630720000, no-transform, public", headers["Cache-Control"])
 }
 
+func TestDeploySkipHiddenPaths(t *testing.T) {
+	assert := require.New(t)
+	store, m := newTestRemoteStore(0, "")
+
+	localStore := newTestLocalStore("/mylocalstore",
+		newTestLocalFile(".s3deploy.yml", []byte("my test")), // should be ignored
+		newTestLocalFile("index.html", []byte("<html>s3deploy</html>\n")),
+		newTestLocalFile("ab.txt", []byte("AB\n")),
+		newTestLocalFile("main.css", []byte("ABC")),
+		newTestLocalDir(".path3"),
+		newTestLocalFile(".path3/another", []byte("another")),
+	)
+
+	d := newTestDeployer(newTestDefaultFileConfig(), localStore, store)
+	assert.NoError(d.cfg.conf.CompileResources())
+
+	stats, err := d.deploy(context.Background(), runtime.NumCPU())
+	assert.NoError(err)
+	assert.Equal("Deleted 1 of 1, uploaded 3, skipped 1 (80% changed)", stats.Summary())
+	assertKeys(t, m, ".s3deploy.yml", "main.css", "index.html", "ab.txt")
+
+	mainCSS := m["main.css"]
+	assert.IsType(&osFile{}, mainCSS)
+	headers := mainCSS.(*osFile).Headers()
+	assert.Equal("gzip", headers["Content-Encoding"])
+	assert.Equal("text/css; charset=utf-8", headers["Content-Type"])
+	assert.Equal("max-age=630720000, no-transform, public", headers["Cache-Control"])
+}
+
+func TestDeployDotAlloswedPathsAdded(t *testing.T) {
+	assert := require.New(t)
+	store, m := newTestRemoteStore(0, "")
+
+	localStore := newTestLocalStore("/mylocalstore",
+		newTestLocalFile(".s3deploy.yml", []byte("my test")), // should be ignored
+		newTestLocalFile("index.html", []byte("<html>s3deploy</html>\n")),
+		newTestLocalFile("ab.txt", []byte("AB\n")),
+		newTestLocalFile("main.css", []byte("ABC")),
+		newTestLocalDir(".path1"),
+		newTestLocalFile(".path1/another", []byte("another")),
+	)
+
+	cfg := fileConfig{
+		Routes: []*route{
+			{
+				Route: "^.+\\.(js|css|svg|ttf)$",
+				Headers: map[string]string{
+					"Cache-Control": "max-age=630720000, no-transform, public",
+				},
+				Gzip: true,
+			},
+			{
+				Route: "^.+\\.(png|jpg)$",
+				Headers: map[string]string{
+					"Cache-Control": "max-age=630720000, no-transform, public",
+				},
+				Gzip: true,
+			},
+			{
+				Route: "^.+\\.(html|xml|json)$",
+				Gzip:  true,
+			},
+		},
+		DotAllowPaths: []string{
+			".path1",
+		},
+	}
+
+	d := newTestDeployer(&cfg, localStore, store)
+	assert.NoError(d.cfg.conf.CompileResources())
+
+	stats, err := d.deploy(context.Background(), runtime.NumCPU())
+	assert.NoError(err)
+	assert.Equal("Deleted 1 of 1, uploaded 4, skipped 1 (83% changed)", stats.Summary())
+	assertKeys(t, m, ".s3deploy.yml", "main.css", "index.html", "ab.txt", ".path1/another")
+
+	mainCSS := m["main.css"]
+	assert.IsType(&osFile{}, mainCSS)
+	headers := mainCSS.(*osFile).Headers()
+	assert.Equal("gzip", headers["Content-Encoding"])
+	assert.Equal("text/css; charset=utf-8", headers["Content-Type"])
+	assert.Equal("max-age=630720000, no-transform, public", headers["Cache-Control"])
+}
+
 func TestDeployWithBucketPath(t *testing.T) {
 	assert := require.New(t)
 	root := "my/path"
@@ -67,21 +151,21 @@ func TestDeployWithBucketPath(t *testing.T) {
 			SourcePath: "/mylocalstore",
 			conf: fileConfig{
 				Routes: []*route{
-					&route{
+					{
 						Route: "^.+\\.(js|css|svg|ttf)$",
 						Headers: map[string]string{
 							"Cache-Control": "max-age=630720000, no-transform, public",
 						},
 						Gzip: true,
 					},
-					&route{
+					{
 						Route: "^.+\\.(png|jpg)$",
 						Headers: map[string]string{
 							"Cache-Control": "max-age=630720000, no-transform, public",
 						},
 						Gzip: true,
 					},
-					&route{
+					{
 						Route: "^.+\\.(html|xml|json)$",
 						Gzip:  true,
 					},
@@ -179,9 +263,9 @@ func TestGroupLocalFiles(t *testing.T) {
 	localFilesGroupped, err := d.groupLocalFiles(context.Background(), d.local, "/mylocalstore")
 	assert.NoError(err)
 	expectedGroup := [][]string{
-		[]string{"ab.txt", ".s3deploy.yml", "main.css"},
-		[]string{},
-		[]string{"index.html"},
+		{"ab.txt", ".s3deploy.yml", "main.css"},
+		{},
+		{"index.html"},
 	}
 	assertGroup(t, expectedGroup, localFilesGroupped)
 }
@@ -468,21 +552,21 @@ func newTestDeployer(fc *fileConfig, ls *testLocalStore, store remoteStore) *Dep
 func newTestDefaultFileConfig() *fileConfig {
 	return &fileConfig{
 		Routes: []*route{
-			&route{
+			{
 				Route: "^.+\\.(js|css|svg|ttf)$",
 				Headers: map[string]string{
 					"Cache-Control": "max-age=630720000, no-transform, public",
 				},
 				Gzip: true,
 			},
-			&route{
+			{
 				Route: "^.+\\.(png|jpg)$",
 				Headers: map[string]string{
 					"Cache-Control": "max-age=630720000, no-transform, public",
 				},
 				Gzip: true,
 			},
-			&route{
+			{
 				Route: "^.+\\.(html|xml|json)$",
 				Gzip:  true,
 			},
@@ -493,21 +577,21 @@ func newTestDefaultFileConfig() *fileConfig {
 func newTestFileConfigWithOrder() *fileConfig {
 	return &fileConfig{
 		Routes: []*route{
-			&route{
+			{
 				Route: "^.+\\.(js|css|svg|ttf)$",
 				Headers: map[string]string{
 					"Cache-Control": "max-age=630720000, no-transform, public",
 				},
 				Gzip: true,
 			},
-			&route{
+			{
 				Route: "^.+\\.(png|jpg)$",
 				Headers: map[string]string{
 					"Cache-Control": "max-age=630720000, no-transform, public",
 				},
 				Gzip: true,
 			},
-			&route{
+			{
 				Route: "^.+\\.(html|xml|json)$",
 				Gzip:  true,
 			},

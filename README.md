@@ -128,6 +128,19 @@ Order groups work following these points:
 * Order in array is the one followed on deploys. In previous example, imagine we have the following files: `test.css`, `test.txt`, `test.html`, `index.html`, and `test.js`. All files except `index.html` will be deployed to S3, and then (once all files are uploaded successfully) `index.html` is deployed.
 * Can be empty groups, it means, regular expressions that does not match any files. In this case, this group is ignored in deploys. In previous example, it corresponds to the first appearing rule (`"^notmatchingfile$"`).
 
+## Allow some paths started with a dot
+
+Paths starting with a dot are considered hidden paths and `s3deploy` ignores them. This is the typical case when you want to ignore `.git` path. However, sometimes they are needed, for instance when folder `.well-known` should be uploaded to S3.
+
+In order to allow these hidden folders, you can add to the `.s3deploy.yml` file:
+```yaml
+routes:
+    # your routes here
+    - ...
+dotallowpaths:
+    - .well-known
+```
+
 ## Example IAM Policy
 
 ```json
