@@ -59,12 +59,12 @@ func TestDeployWithBucketPath(t *testing.T) {
 
 	d := &Deployer{
 		cfg: &Config{
-			BucketName:    "example.com",
-			RegionName:    "eu-west-1",
-			MaxDelete:     300,
-			PublicReadACL: true,
-			Silent:        true,
-			SourcePath:    "/mylocalstore",
+			BucketName: "example.com",
+			RegionName: "eu-west-1",
+			MaxDelete:  300,
+			ACL:        "public-read",
+			Silent:     true,
+			SourcePath: "/mylocalstore",
 			conf: fileConfig{
 				Routes: []*route{
 					&route{
@@ -446,13 +446,13 @@ func (s *testRemoteStore) Finalize() error {
 func newTestDeployer(fc *fileConfig, ls *testLocalStore, store remoteStore) *Deployer {
 	d := &Deployer{
 		cfg: &Config{
-			BucketName:    "example.com",
-			RegionName:    "eu-west-1",
-			MaxDelete:     300,
-			PublicReadACL: true,
-			Silent:        true,
-			SourcePath:    "/mylocalstore",
-			conf:          *fc,
+			BucketName: "example.com",
+			RegionName: "eu-west-1",
+			MaxDelete:  300,
+			ACL:        "public-read",
+			Silent:     true,
+			SourcePath: "/mylocalstore",
+			conf:       *fc,
 		},
 		outv:    ioutil.Discard,
 		printer: newPrinter(ioutil.Discard),
