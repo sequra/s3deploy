@@ -1,6 +1,7 @@
 GO              ?= GO15VENDOREXPERIMENT=1 go
 GOPATH          := $(firstword $(subst :, ,$(shell $(GO) env GOPATH)))
 GOLINTER        ?= $(GOPATH)/bin/gometalinter
+GORELEASER      ?= $(GOPATH)/bin/goreleaser
 pkgs            = $(shell $(GO) list ./... | grep -v /vendor/)
 TARGET          ?= s3deploy
 
@@ -28,3 +29,7 @@ clean:
 build:
 	@echo ">> building binaries"
 	@$(GO) build
+
+release:
+	@echo ">> building releases"
+	@$(GORELEASER) build
