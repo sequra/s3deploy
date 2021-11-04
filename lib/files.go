@@ -315,15 +315,23 @@ func (o orders) get(path string) int16 {
 	return 0
 }
 
-// read config from .s3deploy.yml if found.
-type fileConfig struct {
-	Routes routes   `yaml:"routes"`
-	Order  []string `yaml:"order"`
+type dotAllowedPaths map[string]bool
 
-	orderRE orders // compiled version of Order
+func (d dotAllowedPaths) isAllowed(path string) bool {
+	return d[path]
 }
 
-// CompileResources compiles orders and routes
+// read config from .s3deploy.yml if found.
+type fileConfig struct {
+	Routes        routes   `yaml:"routes"`
+	Order         []string `yaml:"order"`
+	DotAllowPaths []string `yaml:"dotallowpaths"`
+
+	orderRE         orders          // compiled version of Order
+	dotAllowedPaths dotAllowedPaths // compiled version of DotAllowlist
+}
+
+// CompileResources compiles config elements
 func (c *fileConfig) CompileResources() error {
 	var err error
 	for _, r := range c.Routes {
@@ -334,6 +342,7 @@ func (c *fileConfig) CompileResources() error {
 		}
 	}
 
+	// Compile orders
 	c.orderRE = make([]*regexp.Regexp, len(c.Order), len(c.Order))
 	for idx, o := range c.Order {
 		c.orderRE[idx], err = regexp.Compile(o)
@@ -341,6 +350,12 @@ func (c *fileConfig) CompileResources() error {
 		if err != nil {
 			return err
 		}
+	}
+
+	// Compile dotAllowedPaths
+	c.dotAllowedPaths = make(map[string]bool)
+	for _, v := range c.DotAllowPaths {
+		c.dotAllowedPaths[v] = true
 	}
 	return nil
 }
@@ -371,6 +386,7 @@ type testLocalFile struct {
 	relPath      string
 	size         int
 	errorOpening bool
+	isDir        bool
 }
 
 func newTestLocalFile(relPath string, content []byte) *testLocalFile {
@@ -379,6 +395,17 @@ func newTestLocalFile(relPath string, content []byte) *testLocalFile {
 		relPath,
 		len(content),
 		false,
+		false,
+	}
+}
+
+func newTestLocalDir(relPath string) *testLocalFile {
+	return &testLocalFile{
+		nil,
+		relPath,
+		0,
+		false,
+		true,
 	}
 }
 
@@ -404,7 +431,7 @@ func (f testLocalFile) ModTime() time.Time {
 }
 
 func (f testLocalFile) IsDir() bool {
-	return false
+	return f.isDir
 }
 
 func (f testLocalFile) Sys() interface{} {
@@ -433,10 +460,18 @@ func newTestLocalStore(root string, files ...*testLocalFile) *testLocalStore {
 }
 
 func (l *testLocalStore) Walk(root string, walkFn WalkFunc) error {
+	skippedDirs := make(map[string]bool)
+
 	for _, f := range l.files {
-		path := path.Join(root, f.relPath)
-		if err := walkFn(path, f, nil); err != nil {
-			return err
+		if !skippedDirs[filepath.Dir(f.relPath)] {
+			path := path.Join(root, f.relPath)
+			if err := walkFn(path, f, nil); err != nil {
+				if err != SkipDir {
+					return err
+				} else {
+					skippedDirs[f.relPath] = true
+				}
+			}
 		}
 	}
 	return nil

@@ -11,33 +11,8 @@ build:
     - amd64
     - arm
     - arm64
-brew:
-  github:
-    owner: sequra
-    name: homebrew-tap
-  folder: Formula
-  homepage:  "https://github.com/sequra/s3deploy"
-  description: "Deploy static websites to Amazon S3 with Gzip and headers support."
-  test: |
-    system "#{bin}/s3deploy", "-h"
-nfpm:
-  formats:
-      - deb
-  vendor: "sequra"
-  homepage: "https://github.com/sequra/s3deploy"
-  maintainer: "<Bjørn Erik Pedersen bjorn.erik.pedersen@gmail.com>"
-  description: "A powerful tool to deploy static websites to Amazon S3 with Gzip and custom headers support."
-  license: "MIT"
-  name_template: "{{.Binary}}_{{.Version}}_{{.Os}}-{{.Arch}}"
-  replacements:
-    amd64: 64bit
-    arm: ARM
-    arm64: ARM64
-    darwin: macOS
-    linux: Linux
-    windows: Windows
-archive:
-  format: tar.gz
+archives:
+- format: tar.gz
   format_overrides:
     - goos: windows
       format: zip

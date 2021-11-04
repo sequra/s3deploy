@@ -260,7 +260,7 @@ func (d *Deployer) groupLocalFiles(ctx context.Context, local localStore, basePa
 
 		if info.IsDir() {
 			// skip hidden directories like .git
-			if path != basePath && local.IsHiddenDir(info.Name()) {
+			if path != basePath && local.IsHiddenDir(info.Name()) && !d.cfg.conf.dotAllowedPaths.isAllowed(info.Name()) {
 				return SkipDir
 			}
 
